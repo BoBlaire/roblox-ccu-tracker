@@ -1,0 +1,104 @@
+"""Overnight drops: a game losing half its players from one day to the next, and staying down.
+
+Research (second round, 2026-12-10): Roblox's bot enforcement shows up as same-day
+cliffs. Murder Mystery 2 fell 79%, 64%, 89%, 58% and 66% in its five 2026 waves,
+each time landing on a floor of real players with normal playtime; Pet Simulator 99
+fell 73% on 20 Aug 2026 (Rolimons history, read by hand). "The floor a game returns
+to after each cliff is its human audience. Peaks reached between cliffs are suspect
+until a cliff fails to come." So this scores how far a game now sits above the floor
+its last cliff left. A fall that recovers within a day or two (a takedown or an
+outage) isn't a cliff, and a crowd at its floor scores 0. Neither is the end of a
+one-day event (Steal a Brainrot and Grow a Garden have weekly ones): the level before
+a cliff must have held for several days, and "now" is the median of the last 5 days.
+
+Works on whole days, so it can use RoWatcher's history from before our tracking.
+Those days count less (ctx.daily weights), and less again if RoWatcher disagrees
+with our own polls.
+"""
+
+from __future__ import annotations
+
+import statistics
+import time
+
+from ..base import Signal, SignalResult
+
+DAY = 86400
+MIN_BEFORE = 500       # average players the day before, for a drop to count
+DROP = 0.5             # the next day's average under half the level before
+STAY = 0.6             # and still under 60% the day after that
+HELD_DAYS = 4          # the level before is the median of these days, so a one-day spike isn't one
+LOOKBACK_DAYS = 365
+HALF_LIFE_DAYS = 90    # an old cliff says less about today's crowd
+
+
+def find_cliffs(days: list[tuple]) -> list[dict]:
+    """Days d where avg(d+1) < 0.5 x L and avg(d+2) < 0.6 x L, where L is the median of
+    the HELD_DAYS days before d. The day itself is skipped: the drop lands part-way through it."""
+    by_day = {d[0]: d for d in days}
+    out, skip_until = [], 0
+    for d in days:
+        day = d[0]
+        if day < skip_until:
+            continue
+        held = [by_day.get(day - k * DAY) for k in range(1, HELD_DAYS + 1)]
+        after, later = by_day.get(day + DAY), by_day.get(day + 2 * DAY)
+        if not (all(held) and after and later):
+            continue
+        level = statistics.median(h[1] for h in held)
+        if level < MIN_BEFORE:
+            continue
+        if after[1] < DROP * level and later[1] < STAY * level:
+            floor_days = [by_day[day + k * DAY][1] for k in range(1, 8) if day + k * DAY in by_day]
+            out.append({"day": day, "before": level, "after": after[1],
+                        "floor": statistics.median(floor_days),
+                        "weight": min([h[4] for h in held] + [d[4], after[4], later[4]])})
+            skip_until = day + 4 * DAY
+    return out
+
+
+class HistoryCliff(Signal):
+    name = "history_cliff"
+    label = "bot"
+    title = "Above the floor of its last overnight drop"
+    description = ("Whether the game lost half its players overnight and stayed down (how Roblox's bot "
+                   "removals look), and how far above that floor it sits now.")
+    evidence = ("MM2's five 2026 bot waves and PS99's August drop all ended in same-day cliffs to a floor "
+                "of real players (Rolimons history, read by hand, 2026-12-10). Thresholds come from those "
+                "few games. A game can also regrow honestly after a cliff, so old cliffs count less.")
+    prior_bot = 3.0
+    prior_afk = 0.0
+
+    def compute(self, ctx) -> dict[int, SignalResult]:
+        out = {}
+        since = ctx.now - LOOKBACK_DAYS * DAY
+        for uid in ctx.games:
+            days = [d for d in ctx.daily(uid) if d[0] >= since]
+            if len(days) < 14:
+                continue
+            cliffs = find_cliffs(days)
+            hist_w = sum(d[4] for d in days) / len(days)
+            if not cliffs:
+                out[uid] = SignalResult(0.0, 0.25 * hist_w,
+                                        f"No overnight drop of half or more in {len(days)} days of history.",
+                                        {"days": len(days), "cliffs": 0}).clamp()
+                continue
+            last = cliffs[-1]
+            now_avg = statistics.median(d[1] for d in days[-5:])
+            ratio = now_avg / max(last["floor"], 1.0)
+            score = min(1.0, max(0.0, (ratio - 1.3) / 1.7))     # 1.3x the floor -> 0, 3x -> 1
+            age_days = (ctx.now - last["day"]) / DAY
+            conf = 0.5 * 0.5 ** (age_days / HALF_LIFE_DAYS) * last["weight"] * min(1.0, 0.7 + 0.15 * len(cliffs))
+            when = time.strftime("%b %d", time.gmtime(last["day"]))
+            fell = 1 - last["after"] / last["before"]
+            detail = (f"Fell {fell:.0%} overnight on {when} (from about {last['before']:,.0f} a day to {last['after']:,.0f}); "
+                      f"now {ratio:.1f}x the floor it settled on"
+                      + (f"; {len(cliffs)} such drops in the last year" if len(cliffs) > 1 else "")
+                      + (" (from RoWatcher's history)" if last["weight"] < 1 else "") + ".")
+            out[uid] = SignalResult(score, conf, detail,
+                                    {"cliffs": len(cliffs), "last_cliff": last["day"], "floor": round(last["floor"]),
+                                     "ratio": round(ratio, 2), "history_weight": round(last["weight"], 3)}).clamp()
+        return out
+
+
+SIGNAL = HistoryCliff()

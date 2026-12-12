@@ -1,0 +1,92 @@
+# Roblox CCU Tracker settings. Every value here is optional: anything left out
+# falls back to the default in ccutracker/config.py. Restart the tracker after
+# changing this file.
+
+[general]
+data_dir = "data"                       # database, backups, logs, exports
+user_agent = "ccu-tracker/0.1"          # plain, no personal details
+
+[poller]
+interval_minutes = 15                   # one CCU snapshot of every tracked game per interval
+batch_size = 50                         # games per request (50 is Roblox's maximum)
+requests_per_minute = 20                # the games endpoint's headers say 300/min, but 30/min drew
+                                        # steady 429s on 2026-12-10 while 20/min drew none
+quiet_ccu = 20                          # games under this (now and 24h peak) are "quiet":
+empty_every_n_cycles = 16               # games with nobody for 24h: every 16th slot (4 hours)
+poll_budget = 13000                     # games per poll; past it the quiet cutoff rises
+                                        # (20 requests/min = 1,000 games/min, plus room for 429s)
+quiet_every_n_cycles = 4                # polled every 4th slot, last value carried in between
+votes_every_n_cycles = 4                # likes/dislikes: a quarter of the games each round, so each game once an hour at 15-min polling
+votes_requests_per_minute = 20
+metadata_refresh_hours = 24             # names, descriptions, genres
+icons_requests_per_minute = 20
+
+[crawler]
+explore_requests_per_minute = 30        # Roblox allowed 120/min on 2026-12-10 (50/min earlier)
+search_requests_per_minute = 20         # Roblox allows 4/s
+search_pages_per_keyword = 5
+keyword_refresh_hours = 12              # rebuild the keyword list from game names
+max_name_keywords = 3000
+devices = ["computer", "high_end_phone", "low_end_phone", "high_end_tablet", "low_end_tablet", "console", "vr", "all"]
+seed_keywords = [
+  "simulator", "obby", "tycoon", "rpg", "anime", "horror", "roleplay", "fighting",
+  "survival", "racing", "tower defense", "rng", "afk", "pet", "brainrot", "garden",
+  "story", "parkour", "shooter", "fps", "battlegrounds", "hangout", "ugc", "clicker",
+  "idle", "farm", "military", "city", "school", "hospital", "zombie", "escape",
+  "puzzle", "sword", "magic", "dragon", "car", "train", "fishing", "mining",
+]
+
+[sampler]
+interval_minutes = 60
+top_n = 30                              # sample the 30 biggest games each round
+pages_per_game = 1                      # 100 servers per page
+requests_per_minute = 2                 # Roblox allows only 3/min here
+
+[scoring]
+interval_minutes = 60
+min_ccu = 50                            # games below this get no bot score (too noisy)
+evidence_half_life_days = 365           # older research evidence counts less
+max_bot_fraction = 0.6                  # starting curve: a score of 1.0 means up to this share of bots (0.6 x score^2); recalibrate fits it once 3 labels state a bot share
+background_bot_low = 0.0                # undetectable thin-spread bots, as a share of all CCU
+background_bot_high = 0.03
+refit_min_new_labels = 3
+refit_every_days = 7
+prior_strength = 4.0                    # how strongly fitted weights stay near the prior weights
+
+[estimate]
+head_window = [20, 200]                 # ranks used for the "normal" slope of the rank curve
+# How many games have at least one player at any moment: low, mid, high.
+# From RoWatcher (Tier 3, read 2026-12-10): 99.8% of its 18.0M experiences are
+# empty at any moment, so about 36k are not. The tail is extended to these ranks.
+active_games = [20000, 36000, 60000]
+break_slope_margin = 0.5                # where our coverage ends: local slope this far above the head's
+
+[retention]
+raw_days = 30                           # full-resolution snapshots
+hourly_days = 365                       # then hourly averages; daily averages are kept forever
+
+[alerts]
+game_jump_factor = 10                   # a game growing 10x within an hour
+game_jump_min_ccu = 500
+platform_drop_pct = 20                  # platform total falling 20% between polls
+
+[storage]
+db_warn_mb = 2048
+backups_keep = 10
+
+[gui]
+host = "127.0.0.1"
+port = 8787
+theme = "dark"                          # dark | light
+open_in = "edge-app"                    # edge-app | browser | none
+allowed_hosts = []                      # extra host names the dashboard answers to (e.g. a server's name)
+
+[history]
+# Daily player history from RoWatcher (rowatcher.com/developers), for the months
+# before this tracker started. Their API is free with credit (CC BY 4.0) and allows
+# 500 requests a day per IP; we stay under that. Each game is fetched once.
+enabled = true
+max_games = 2000                        # the biggest games, plus every labelled game
+days = 730                              # how far back to ask (their limit)
+requests_per_day = 450                  # under RoWatcher's 500
+refresh_days = 14                       # fetch each game again this often, to compare it with our polls

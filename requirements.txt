@@ -1,0 +1,7 @@
+# Roblox CCU Tracker needs only Python 3.11+ (3.13 tested) and its standard library:
+# sqlite3, tomllib, http.server, urllib, threading, unittest.
+# Nothing to pip install.
+#
+# The dashboard's chart library is vendored, not installed:
+#   uPlot 1.6.32 (MIT, by Leon Sorokin) in ccutracker/web/vendor/
+#   SHA-1 of the npm tarball: c800a63b432bad692d6d746f44f0882aa73a49ae

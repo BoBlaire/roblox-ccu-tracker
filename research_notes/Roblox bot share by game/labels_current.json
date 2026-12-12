@@ -1,0 +1,101 @@
+[
+ {
+  "universe_id": 66654135,
+  "game_name": "Murder Mystery 2",
+  "label": "real",
+  "confidence": "low",
+  "as_of": "2026-12-10",
+  "reason": "Real now (~0-25% bots, low confidence): five bot waves in 2026 each crashed back to a 130-210k floor with normal 10-minute playtime. Expect bots back at farmable events; change this label when a wave starts."
+ },
+ {
+  "universe_id": 3317771874,
+  "game_name": "Pet Simulator 99",
+  "label": "afk",
+  "confidence": "medium",
+  "as_of": "2026-12-10",
+  "reason": "AFK/alt-heavy: 45-73% removed on 19-20 Aug 2026, flat day curve since."
+ },
+ {
+  "universe_id": 383310974,
+  "game_name": "Adopt Me!",
+  "label": "afk",
+  "confidence": "low",
+  "as_of": "2026-12-10",
+  "reason": "AFK-heavy with suspect surges; the 2.07M record on 5 Dec 2026 is unconfirmed."
+ },
+ {
+  "universe_id": 601130232,
+  "game_name": "Bee Swarm Simulator",
+  "label": "afk",
+  "confidence": "low",
+  "as_of": "2026-12-10",
+  "reason": "AFK-heavy (macros): flattest day curve of the set; share unknown."
+ },
+ {
+  "universe_id": 994732206,
+  "game_name": "Blox Fruits",
+  "label": "mixed",
+  "confidence": "low",
+  "as_of": "2026-12-10",
+  "reason": "Bots documented in 2024; no detected removal in 2026. Teaches nothing until clearer."
+ },
+ {
+  "universe_id": 1686885941,
+  "game_name": "Brookhaven RP",
+  "label": "real",
+  "confidence": "low",
+  "as_of": "2026-12-10",
+  "reason": "No bot signal and no claims."
+ },
+ {
+  "universe_id": 321778215,
+  "game_name": "Royale High",
+  "label": "real",
+  "confidence": "low",
+  "as_of": "2026-12-10",
+  "reason": "Small (~5-10k) with no bot signal and no claims."
+ },
+ {
+  "universe_id": 10774764208,
+  "game_name": "Anime Pixel Legends",
+  "label": "botted",
+  "confidence": "medium",
+  "as_of": "2026-12-10",
+  "reason": "Bot-like now: ~48 lifetime visits and 0.05 favorites per current player vs hundreds for games its age; majority non-human likely."
+ },
+ {
+  "universe_id": 10774764208,
+  "game_name": "Anime Pixel Legends",
+  "label": "botted",
+  "confidence": "medium",
+  "as_of": "2026-12-11",
+  "bot_share": 0.977,
+  "bot_share_confidence": "low",
+  "bot_share_source": "Owner's tip (2026-12-11): about 30k of 1.3M players online suspected real. Source not given yet.",
+  "reason": "Still bot-like: lowest favorites/likes and new visits per player of the big games, every sampled server full with near-identical ping and fps; owner's tip puts real players near 30k of 1.3M."
+ },
+ {
+  "universe_id": 10563114921,
+  "game_name": "Steal An Egg",
+  "label": "real",
+  "confidence": "low",
+  "as_of": "2026-12-10",
+  "reason": "Strong engagement (12.9B visits, 10.9M favorites); named as a hit by Roblox's CFO."
+ },
+ {
+  "universe_id": 7436755782,
+  "game_name": "Grow a Garden",
+  "label": "real",
+  "confidence": "medium",
+  "as_of": "2026-12-10",
+  "reason": "Accused in May 2025, accusation retracted; Roblox said 'genuine popularity'; no drop at the 2026 purge."
+ },
+ {
+  "universe_id": 7709344486,
+  "game_name": "Steal a Brainrot",
+  "label": "real",
+  "confidence": "medium",
+  "as_of": "2026-12-10",
+  "reason": "No drop at the 2026 purge; reported cheating is scripts, not CCU bots."
+ }
+]
