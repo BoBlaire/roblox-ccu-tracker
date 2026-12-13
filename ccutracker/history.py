@@ -43,13 +43,24 @@ GOOD_ERROR, BAD_ERROR = 0.10, 0.50   # median gap at which trust is full / lowes
 LOWEST_TRUST = 0.2
 
 
-def agreement(conn, uid: int) -> dict:
-    """Compare RoWatcher's daily averages with our own on the days both cover well.
-    trust is 1 when they're within 10% (median), falling to 0.2 at 50% apart; the
-    weight RoWatcher's days get is SECONDARY x trust."""
+# Outside daily history, by source: its table and how the dashboard credits it.
+# Rolimons is used with permission (see rolimons.py) and never republished.
+SOURCES = {
+    "rowatcher": {"table": "ext_daily", "title": "RoWatcher", "site": "rowatcher.com",
+                  "url": "https://rowatcher.com/games/{uid}", "license": "CC BY 4.0"},
+    "rolimons": {"table": "roli_daily", "title": "Rolimons", "site": "rolimons.com",
+                 "url": "https://www.rolimons.com/game/{place}", "license": "used with permission"},
+}
+
+
+def agreement(conn, uid: int, source: str = SOURCE) -> dict:
+    """Compare an outside source's daily averages with our own on the days both cover
+    well. trust is 1 when they're within 10% (median), falling to 0.2 at 50% apart;
+    the weight that source's days get is SECONDARY x trust."""
+    table = SOURCES[source]["table"]
     errs = [abs(o - e) / max(o, e, 1.0) for o, e in conn.execute(
-        "SELECT d.avg_playing, x.avg_playing FROM ccu_daily d JOIN ext_daily x "
-        "ON x.universe_id = d.universe_id AND x.day_ts = d.day_ts WHERE d.universe_id = ? AND d.n >= ?",
+        f"SELECT d.avg_playing, x.avg_playing FROM ccu_daily d JOIN {table} x "
+        f"ON x.universe_id = d.universe_id AND x.day_ts = d.day_ts WHERE d.universe_id = ? AND d.n >= ?",
         (uid, OWN_MIN_SAMPLES))]
     if len(errs) < MIN_OVERLAP:
         trust, med = UNVERIFIED_TRUST, (sorted(errs)[len(errs) // 2] if errs else None)
@@ -59,6 +70,24 @@ def agreement(conn, uid: int) -> dict:
         trust = 1.0 - min(1.0, max(0.0, frac)) * (1.0 - LOWEST_TRUST)
     return {"overlap_days": len(errs), "median_error": med, "trust": round(trust, 3),
             "weight": round(SECONDARY * trust, 3), "checked": len(errs) >= MIN_OVERLAP}
+
+
+def external_days(conn, uid: int) -> tuple[dict[int, tuple], dict[str, dict]]:
+    """Outside history for one game as ({day_ts: (avg, min, max, source)}, {source:
+    agreement}). Where two sources cover the same day, the one that agrees better
+    with our polls wins (RoWatcher on a tie); the other only fills its gaps."""
+    found = {}
+    for name, s in SOURCES.items():
+        rows = conn.execute(f"SELECT day_ts, avg_playing, min_playing, max_playing FROM {s['table']} "
+                            f"WHERE universe_id = ?", (uid,)).fetchall()
+        if rows:
+            found[name] = (rows, agreement(conn, uid, name))
+    order = sorted(found, key=lambda n: -found[n][1]["weight"])   # best first, stable on ties
+    days: dict[int, tuple] = {}
+    for name in reversed(order):
+        for r in found[name][0]:
+            days[r[0]] = (r[1], r[2], r[3], name)
+    return days, {n: found[n][1] for n in found}
 
 
 def utc_day(ts: float) -> int:

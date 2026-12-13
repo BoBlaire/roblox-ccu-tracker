@@ -266,7 +266,8 @@ class App:
         uid = g["universe_id"]
         rname, span = self._range(q)
         end = int(time.time())
-        ext_first = c.execute("SELECT MIN(day_ts) FROM ext_daily WHERE universe_id = ?", (uid,)).fetchone()[0]
+        ext_days, ext_agree = history_mod.external_days(c, uid)
+        ext_first = min(ext_days) if ext_days else None
         first = min(g["first_seen"] or end, ext_first or end)
         start = max(end - span, first) if span else first
         width = end - start
@@ -300,11 +301,10 @@ class App:
                     t.append(prev + bucket); p.append(None); lo.append(None); hi.append(None)
                 t.append(r[0]); p.append(round(r[1])); lo.append(r[2]); hi.append(r[3])
                 prev = r[0]
-            # Days before our own data: RoWatcher's daily history (credited in the chart).
+            # Days before our own data: outside daily history (each source credited in the chart).
             own_first = t[0] if t else end
-            ext = c.execute("SELECT day_ts, avg_playing, min_playing, max_playing FROM ext_daily "
-                            "WHERE universe_id = ? AND day_ts >= ? AND day_ts + 86400 <= ? ORDER BY day_ts",
-                            (uid, start // 86400 * 86400, own_first)).fetchall()
+            lo_day = start // 86400 * 86400
+            ext = [(d, *ext_days[d]) for d in sorted(ext_days) if d >= lo_day and d + 86400 <= own_first]
             if ext:
                 et, ep, elo, ehi, eprev = [], [], [], [], None
                 for r in ext:
@@ -315,9 +315,12 @@ class App:
                 if t and own_first - eprev > 86400 * 2.5:
                     et.append(eprev + 86400); ep.append(None); elo.append(None); ehi.append(None)
                 t, p, lo, hi = et + t, ep + p, elo + lo, ehi + hi
-                history = {"source": "RoWatcher", "until": own_first if len(t) > len(et) else None,
-                           "url": f"https://rowatcher.com/games/{uid}", "license": "CC BY 4.0",
-                           "agreement": history_mod.agreement(c, uid)}
+                used = sorted({r[4] for r in ext}, key=list(history_mod.SOURCES).index)
+                history = {"until": own_first if len(t) > len(et) else None, "sources": [
+                    {"name": name, "title": history_mod.SOURCES[name]["title"], "site": history_mod.SOURCES[name]["site"],
+                     "url": history_mod.SOURCES[name]["url"].format(uid=uid, place=g["root_place_id"] or ""),
+                     "license": history_mod.SOURCES[name]["license"], "days": sum(1 for r in ext if r[4] == name),
+                     "agreement": ext_agree[name]} for name in used]}
         score = c.execute("SELECT * FROM game_scores WHERE universe_id = ?", (uid,)).fetchone()
         weights = calibrate.current_weights(c, self.signals)
         sigs = {r["signal"]: dict(r) for r in c.execute("SELECT * FROM signal_values WHERE universe_id = ?", (uid,))}

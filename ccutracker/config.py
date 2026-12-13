@@ -46,6 +46,8 @@ DEFAULTS: dict = {
     "retention": {"raw_days": 30, "hourly_days": 365},
     # RoWatcher's public daily history (see history.py). 500 requests/day/IP is theirs.
     "history": {"enabled": True, "max_games": 2000, "days": 730, "requests_per_day": 450, "refresh_days": 14},
+    # Rolimons' game pages, used with their permission (see rolimons.py): once each, slowly.
+    "rolimons": {"enabled": True, "max_games": 500, "days": 183, "gap_seconds": 45},
     "alerts": {"game_jump_factor": 10, "game_jump_min_ccu": 500, "platform_drop_pct": 20},
     "storage": {"db_warn_mb": 2048, "backups_keep": 10},
     "gui": {"host": "127.0.0.1", "port": 8787, "theme": "dark", "open_in": "edge-app", "allowed_hosts": []},

@@ -5,10 +5,11 @@ Research (second round, 2026-12-10): Pet Simulator 99's day curve was almost fla
 both AFK-heavy; MM2's daily low is about 40% of its high. A flat day reads
 "AFK-like", not "bot" (Roblox treats AFK play as a legitimate genre), so this counts
 toward the AFK side only. The 24h flatness signal needs a full day of our own polls;
-this one reads up to 30 days, RoWatcher's included (at their lower weight).
+this one reads up to 30 days, outside history included (at its lower weight).
 
 Our own days are polled every 15 minutes or less often, so their lows and highs are
 a little less extreme than RoWatcher's 5-minute ones: a slight lean toward "flat".
+Rolimons' days in this window are built from hourly points, with the same lean.
 """
 
 from __future__ import annotations

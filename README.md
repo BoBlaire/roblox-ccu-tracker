@@ -179,6 +179,17 @@ The tracker only knows what it has polled itself. For the months before it start
   - *Flat days for weeks* (AFK). The median of each day's low ÷ high over 30 days. PS99 and Bee Swarm, both AFK-heavy, were the flattest.
 - Turn it off with `[history] enabled = false` in `config.toml`.
 
+## Past history from Rolimons (v8)
+
+Rolimons' terms forbid scraping, so the owner asked first. Rolimons answered by email (2026-12-13) that this personal tracker may use some of their data, read slowly from their game pages, since there is no API. The import stays inside what was asked for:
+
+- **Which games:** the labelled games plus the 500 biggest, once each. Then it stops for good. Games that join the top 500 later aren't added.
+- **How fast:** one page every 45 seconds (about 6.5 hours in all). A 403 or 429 stops it for a day. Three pages in a format it doesn't know stop it until the next restart.
+- **What it keeps:** only the player counts from the last 183 days (about 6 months), as daily average, lowest and highest. That's every 6 hours for older days, hourly for the last month, every 10 minutes for the last week. Nothing else on the page is stored.
+- **Never republished.** It sits in its own tables (`roli_daily`, `roli_imports`) inside `data/`, which isn't in git. The game page credits it.
+- **It's a second source, like RoWatcher.** It gets the same agreement check against our own polls and counts 0.7× ours at best. Where both outside sources cover a day, the one that agrees better with our polls is used. The overnight-drop signal ignores a drop that falls on a switch from one source to the other.
+- Turn it off with `[rolimons] enabled = false` in `config.toml`.
+
 ## Running it on BoboServ (PufferPanel)
 
 `main.py` runs the tracker and the dashboard in one process (`ccu serve`), so one PufferPanel server holds both. It needs Python 3.11+ and nothing from pip.
@@ -186,7 +197,7 @@ The tracker only knows what it has polled itself. For the months before it start
 **First upload**
 1. Stop the tracker on your PC (`.\ccu stop`). A clean stop folds everything into `data/tracker.db`.
 2. In PufferPanel, make a new server from the same "discord.py Bot" template as Mimic. Its pip step may fail (Ubuntu blocks pip into the system Python); that's fine, nothing needs installing.
-3. Unzip `dist/ccu-tracker-v7.zip` into the server's folder, so `main.py` sits at the top.
+3. Unzip `dist/ccu-tracker-v8.zip` into the server's folder, so `main.py` sits at the top.
 4. To keep your data, make a `data` folder there and upload your PC's `data/tracker.db` into it. Without it, the tracker starts fresh.
 5. Start the server. The console shows `dashboard at http://<your server's Tailscale IP>:8787/` and `tracker started`.
 6. Open `http://boboserv:8787` on any of your own Tailscale devices. Friends' Tailscale keys can't reach it.

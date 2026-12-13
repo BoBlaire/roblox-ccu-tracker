@@ -138,9 +138,9 @@ class ChartMergeTests(unittest.TestCase):
             app = server.App(t.cfg)
             d = app.game(9, {"range": ["1y"]})
             s = d["series"]
-            self.assertEqual(d["history"]["source"], "RoWatcher")
+            self.assertEqual([h["title"] for h in d["history"]["sources"]], ["RoWatcher"])
             self.assertEqual(d["history"]["until"], today - 5 * DAY)
-            self.assertIn("rowatcher.com/games/9", d["history"]["url"])
+            self.assertIn("rowatcher.com/games/9", d["history"]["sources"][0]["url"])
             own_start = s["t"].index(today - 5 * DAY)
             self.assertEqual(own_start, 195)                   # days -200..-6 from RoWatcher
             self.assertTrue(all(v == 7 for v in s["playing"][:own_start]))
@@ -200,8 +200,8 @@ class AgreementTests(unittest.TestCase):
                 put_days(t.conn, "ccu_daily", 1, TODAY - 2 * DAY, [50], n=4)   # thin own day: RoWatcher's used
             ctx = Context(t.conn, t.cfg, now=NOW)
             d = {x[0]: x for x in ctx.daily(1)}
-            w = ctx.history_weight(1)["weight"]
-            self.assertEqual(d[TODAY - 10 * DAY][1:], (500, 200, 650, w))
+            w = ctx.history_weight(1)["rowatcher"]["weight"]
+            self.assertEqual(d[TODAY - 10 * DAY][1:], (500, 200, 650, w, "rowatcher"))
             self.assertEqual(d[TODAY - 6 * DAY][4], 1.0)
             self.assertEqual(d[TODAY - 2 * DAY][1], 500)
             self.assertLess(w, 0.7)    # 500 vs 1000: they disagree, so RoWatcher counts less

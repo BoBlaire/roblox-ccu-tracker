@@ -90,3 +90,13 @@ max_games = 2000                        # the biggest games, plus every labelled
 days = 730                              # how far back to ask (their limit)
 requests_per_day = 450                  # under RoWatcher's 500
 refresh_days = 14                       # fetch each game again this often, to compare it with our polls
+
+[rolimons]
+# Player history from Rolimons' game pages. Rolimons' terms forbid scraping, but
+# Rolimons allowed it for this personal tracker by email (2026-12-13), read slowly
+# from the game pages. As asked: some games, once each, about 6 months, nothing
+# republished. A 403/429 stops it for a day.
+enabled = true
+max_games = 500                         # the biggest games, plus every labelled game; then it stops
+days = 183                              # about the last 6 months
+gap_seconds = 45                        # one page every 45 s (about 6.5 hours for all of them)

@@ -11,9 +11,10 @@ outage) isn't a cliff, and a crowd at its floor scores 0. Neither is the end of 
 one-day event (Steal a Brainrot and Grow a Garden have weekly ones): the level before
 a cliff must have held for several days, and "now" is the median of the last 5 days.
 
-Works on whole days, so it can use RoWatcher's history from before our tracking.
-Those days count less (ctx.daily weights), and less again if RoWatcher disagrees
-with our own polls.
+Works on whole days, so it can use outside history from before our tracking
+(RoWatcher's, and Rolimons' used with permission). Those days count less (ctx.daily
+weights), and less again if the source disagrees with our own polls. A drop across
+a switch from one outside source to the other isn't counted.
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ import statistics
 import time
 
 from ..base import Signal, SignalResult
+
+SOURCE_TITLES = {"rowatcher": "RoWatcher's", "rolimons": "Rolimons'"}
 
 DAY = 86400
 MIN_BEFORE = 500       # average players the day before, for a drop to count
@@ -48,11 +51,16 @@ def find_cliffs(days: list[tuple]) -> list[dict]:
         level = statistics.median(h[1] for h in held)
         if level < MIN_BEFORE:
             continue
+        window = held + [d, after, later]
+        # Two outside sources can sit at different levels; a switch between them isn't a drop.
+        if len({w[5] for w in window if len(w) > 5} - {"own"}) > 1:
+            continue
         if after[1] < DROP * level and later[1] < STAY * level:
             floor_days = [by_day[day + k * DAY][1] for k in range(1, 8) if day + k * DAY in by_day]
+            weakest = min(window, key=lambda w: w[4])
             out.append({"day": day, "before": level, "after": after[1],
-                        "floor": statistics.median(floor_days),
-                        "weight": min([h[4] for h in held] + [d[4], after[4], later[4]])})
+                        "floor": statistics.median(floor_days), "weight": weakest[4],
+                        "source": weakest[5] if len(weakest) > 5 else "own"})
             skip_until = day + 4 * DAY
     return out
 
@@ -94,7 +102,8 @@ class HistoryCliff(Signal):
             detail = (f"Fell {fell:.0%} overnight on {when} (from about {last['before']:,.0f} a day to {last['after']:,.0f}); "
                       f"now {ratio:.1f}x the floor it settled on"
                       + (f"; {len(cliffs)} such drops in the last year" if len(cliffs) > 1 else "")
-                      + (" (from RoWatcher's history)" if last["weight"] < 1 else "") + ".")
+                      + (f" (from {SOURCE_TITLES.get(last['source'], 'outside')} history)" if last["weight"] < 1
+                         and last["source"] != "own" else "") + ".")
             out[uid] = SignalResult(score, conf, detail,
                                     {"cliffs": len(cliffs), "last_cliff": last["day"], "floor": round(last["floor"]),
                                      "ratio": round(ratio, 2), "history_weight": round(last["weight"], 3)}).clamp()

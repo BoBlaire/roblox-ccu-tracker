@@ -190,6 +190,12 @@ class Tracker:
         HistoryImporter(self.cfg, conn, self.stop).run()
         conn.close()
 
+    def _rolimons_loop(self) -> None:
+        from .rolimons import RolimonsImporter
+        conn = db.connect(self.cfg.db_path)
+        RolimonsImporter(self.cfg, conn, self.stop).run()
+        conn.close()
+
     def _maintenance_loop(self) -> None:
         conn = db.connect(self.cfg.db_path)
         interval_s = int(self.cfg.get("poller", "interval_minutes")) * 60
@@ -266,6 +272,7 @@ class Tracker:
         self._thread("scoring", self._scoring_loop)
         self._thread("maint", self._maintenance_loop)
         self._thread("history", self._history_loop)
+        self._thread("rolimons", self._rolimons_loop)
         try:
             while not self.stop.wait(0.5):
                 if self.cfg.stop_file.exists():

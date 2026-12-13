@@ -607,7 +607,7 @@ async function viewGame(root, id) {
             ${d.bucket > 900 ? `<span><span class="key-band" style="background:${hexA(blue, .18)}"></span>Low to high</span>` : ""}
             <span><span class="key-off"></span>Tracker offline</span></div></div>
           <div class="chart" id="c-game"></div>
-          ${d.history ? `<p class="muted small" style="margin:10px 0 0">${d.history.until ? `Before ${fmt.date(d.history.until)}: daily` : "Daily"} history from <a href="${esc(d.history.url)}" target="_blank" rel="noopener">RoWatcher (rowatcher.com)</a>, ${esc(d.history.license)}${d.history.until ? "; after that, this tracker's own polls" : ""}. ${histTrust(d.history.agreement)}</p>` : ""}
+          ${d.history ? `<p class="muted small" style="margin:10px 0 0">${d.history.until ? `Before ${fmt.date(d.history.until)}: daily` : "Daily"} history from ${d.history.sources.map(h => `<a href="${esc(h.url)}" target="_blank" rel="noopener">${esc(h.title)} (${esc(h.site)})</a>, ${esc(h.license)}`).join(" and ")}${d.history.until ? "; after that, this tracker's own polls" : ""}.${d.history.sources.map(h => " " + histTrust(h.title, h.agreement)).join("")}</p>` : ""}
         </section>
         <section class="panel">
           <div class="panel-head"><h2>Signals</h2><span class="hint">Score, then how sure the signal is</span></div>
@@ -661,10 +661,10 @@ async function viewGame(root, id) {
     });
   } else $("#c-game", root).innerHTML = '<div class="chart-empty" style="height:200px">No polls in this range.</div>';
 }
-function histTrust(a) {
+function histTrust(name, a) {
   if (!a) return "";
-  if (!a.checked) return `Not yet checked against our polls (${a.overlap_days} shared ${a.overlap_days === 1 ? "day" : "days"}), so its days count ${a.weight.toFixed(2)}× ours in the scores.`;
-  return `It matches our polls within ${Math.round(a.median_error * 100)}% over ${a.overlap_days} shared days, so its days count ${a.weight.toFixed(2)}× ours in the scores.`;
+  if (!a.checked) return `${esc(name)} isn't checked against our polls yet (${a.overlap_days} shared ${a.overlap_days === 1 ? "day" : "days"}), so its days count ${a.weight.toFixed(2)}× ours in the scores.`;
+  return `${esc(name)} matches our polls within ${Math.round(a.median_error * 100)}% over ${a.overlap_days} shared days, so its days count ${a.weight.toFixed(2)}× ours in the scores.`;
 }
 // v6: how a bot score becomes a share of a game's players, and what the fit is based on.
 function shareCurveHtml(sh) {

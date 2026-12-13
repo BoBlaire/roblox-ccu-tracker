@@ -86,35 +86,37 @@ class Context:
         return s
 
     def history_weight(self, uid: int) -> dict:
-        """How much RoWatcher's days count for this game (see history.agreement)."""
-        a = self._trust.get(uid)
-        if a is None:
-            from ..history import agreement
-            a = self._trust[uid] = agreement(self.conn, uid)
-        return a
+        """Per outside source, how much its days count for this game (see history.agreement)."""
+        return self._external(uid)[1]
+
+    def _external(self, uid: int):
+        e = self._trust.get(uid)
+        if e is None:
+            from ..history import external_days
+            e = self._trust[uid] = external_days(self.conn, uid)
+        return e
 
     def daily(self, uid: int) -> list[tuple]:
-        """Whole UTC days as (day_ts, avg, min, max, weight), oldest first. Our own day
-        (weight 1.0) wherever we polled it well; otherwise RoWatcher's day at its
-        history weight; otherwise a thinly polled own day at 0.5."""
+        """Whole UTC days as (day_ts, avg, min, max, weight, source), oldest first. Our
+        own day (weight 1.0, source "own") wherever we polled it well; otherwise an
+        outside source's day at its history weight (RoWatcher or Rolimons, whichever
+        agrees better with our polls); otherwise a thinly polled own day at 0.5."""
         d = self._daily.get(uid)
         if d is not None:
             return d
         from ..history import OWN_MIN_SAMPLES
         own = {r[0]: r for r in self.conn.execute(
             "SELECT day_ts, avg_playing, min_playing, max_playing, n FROM ccu_daily WHERE universe_id = ?", (uid,))}
-        ext = {r[0]: r for r in self.conn.execute(
-            "SELECT day_ts, avg_playing, min_playing, max_playing FROM ext_daily WHERE universe_id = ?", (uid,))}
-        w_ext = self.history_weight(uid)["weight"] if ext else 0.0
+        ext, agree = self._external(uid)
         out = []
         for day in sorted(set(own) | set(ext)):
             o, e = own.get(day), ext.get(day)
             if o and o[4] >= OWN_MIN_SAMPLES:
-                out.append((day, o[1], o[2], o[3], 1.0))
+                out.append((day, o[1], o[2], o[3], 1.0, "own"))
             elif e:
-                out.append((day, e[1], e[2], e[3], w_ext))
+                out.append((day, e[0], e[1], e[2], agree[e[3]]["weight"], e[3]))
             else:
-                out.append((day, o[1], o[2], o[3], 0.5))
+                out.append((day, o[1], o[2], o[3], 0.5, "own"))
         self._daily[uid] = out
         return out
 

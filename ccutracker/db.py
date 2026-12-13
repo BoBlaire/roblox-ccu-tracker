@@ -158,6 +158,27 @@ CREATE TABLE IF NOT EXISTS ext_imports (
     last_day       INTEGER
 );
 
+-- Daily player history built from Rolimons' game pages (used with Rolimons'
+-- permission, 2026-12-13: personal use, fetched slowly, never republished).
+-- Its own tables, so it never overwrites RoWatcher's days or mixes with ours.
+CREATE TABLE IF NOT EXISTS roli_daily (
+    universe_id    INTEGER NOT NULL,
+    day_ts         INTEGER NOT NULL,
+    avg_playing    REAL NOT NULL,
+    min_playing    INTEGER NOT NULL,
+    max_playing    INTEGER NOT NULL,
+    n              INTEGER NOT NULL,  -- points that day (4 when 6-hourly, 24 hourly, 144 every 10 min)
+    PRIMARY KEY (universe_id, day_ts)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS roli_imports (
+    universe_id    INTEGER PRIMARY KEY,
+    fetched_at     INTEGER NOT NULL,
+    status         TEXT NOT NULL,     -- ok | empty | not_found | no_place | error | bad_format
+    rows           INTEGER NOT NULL DEFAULT 0,
+    first_day      INTEGER,
+    last_day       INTEGER
+);
+
 CREATE TABLE IF NOT EXISTS platform_estimates (
     slot_ts       INTEGER PRIMARY KEY,
     counted       INTEGER NOT NULL,
