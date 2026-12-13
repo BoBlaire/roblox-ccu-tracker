@@ -8,6 +8,7 @@ the roll-up that replaces it exists.
 from __future__ import annotations
 
 import logging
+import shutil
 import sqlite3
 import time
 from pathlib import Path
@@ -142,3 +143,34 @@ def check_db_size(conn, cfg) -> int:
                          f"Above the {warn // 1024 // 1024:,} MB warning level. Lower retention.raw_days in "
                          "config.toml, or move old backups.", dedupe_key=f"dbsize:{db.now() // 86400}")
     return size
+
+
+_disk_logged = {"level": None, "ts": 0.0}
+
+
+def check_disk_space(conn, cfg, usage=shutil.disk_usage) -> dict:
+    """Free space on the drive that holds the database. Below storage.disk_warn_gb
+    it raises a warning alert, below a quarter of that a critical one (once a day
+    each), and says so in the log at most once an hour. When the drive fills up,
+    SQLite can't write anything (2026-12-13 on BoboServ), so this has to come early."""
+    total, _used, free = usage(cfg.db_path.parent)
+    warn = float(cfg.get("storage", "disk_warn_gb")) * 1024 ** 3
+    level = "critical" if free < warn / 4 else "warn" if free < warn else None
+    info = {"free": free, "total": total, "warn": int(warn), "level": level}
+    if level is None:
+        _disk_logged["level"] = None
+        return info
+    gb = free / 1024 ** 3
+    title = f"Only {gb:,.1f} GB free on the database's drive"
+    detail = (f"Below the {warn / 1024 ** 3:,.0f} GB warning level. When the drive fills up the tracker can't save "
+              "anything. Free some space, lower storage.backups_keep or retention.raw_days in config.toml.")
+    try:
+        with db.tx(conn):
+            db.add_alert(conn, "disk_space", level, title, detail, dedupe_key=f"disk:{level}:{db.now() // 86400}")
+    except sqlite3.OperationalError:
+        pass    # the drive may already be too full to write the alert; the log line below still goes out
+    now = time.time()
+    if _disk_logged["level"] != level or now - _disk_logged["ts"] > 3600:
+        log.warning("%s (warning level %.0f GB)", title, warn / 1024 ** 3)
+        _disk_logged.update(level=level, ts=now)
+    return info

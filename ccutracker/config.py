@@ -49,7 +49,7 @@ DEFAULTS: dict = {
     # Rolimons' game pages, used with their permission (see rolimons.py): once each, slowly.
     "rolimons": {"enabled": True, "max_games": 500, "days": 183, "gap_seconds": 45},
     "alerts": {"game_jump_factor": 10, "game_jump_min_ccu": 500, "platform_drop_pct": 20},
-    "storage": {"db_warn_mb": 2048, "backups_keep": 10},
+    "storage": {"db_warn_mb": 2048, "backups_keep": 10, "disk_warn_gb": 20},
     "gui": {"host": "127.0.0.1", "port": 8787, "theme": "dark", "open_in": "edge-app", "allowed_hosts": []},
 }
 

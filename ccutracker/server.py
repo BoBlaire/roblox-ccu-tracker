@@ -453,9 +453,16 @@ class App:
                             "recent_keywords": recent_kw, "sources": src},
                 "logs": logs, "sessions": sessions,
                 "db": {"bytes": size, "warn_bytes": int(self.cfg.get("storage", "db_warn_mb")) * 1024 * 1024,
-                       "counts": counts, "path": str(self.cfg.db_path)},
+                       "counts": counts, "path": str(self.cfg.db_path), "disk": self._disk()},
                 "sampler_last": db.get_meta(c, "sampler.last_round"),
                 "rollup": {"hourly": db.get_meta(c, "rollup.hourly_done"), "daily": db.get_meta(c, "rollup.daily_done")}}
+
+    def _disk(self) -> dict | None:
+        try:
+            total, _used, free = shutil.disk_usage(self.cfg.db_path.parent)
+        except OSError:
+            return None
+        return {"free": free, "total": total, "warn": int(float(self.cfg.get("storage", "disk_warn_gb")) * 1024 ** 3)}
 
     def alerts(self, q) -> dict:
         c = self.conn()

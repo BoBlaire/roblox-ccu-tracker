@@ -229,6 +229,7 @@ data/                    created on first start (git-ignored)
 - **Retention:** full-resolution snapshots for 30 days, hourly averages for a year, and daily averages forever. Data is rolled up before anything is deleted.
 - **Logs** rotate at 5 MB × 5 files in `data/logs/`. Warnings and errors are also shown in the dashboard.
 - **Database size** is shown in `status` and the dashboard, with a warning past 2 GB (`storage.db_warn_mb`).
+- **Free disk space** (v8) is checked every minute and shown on the health page. Below 20 GB (`storage.disk_warn_gb`) it raises a warning alert, below 5 GB a critical one, and says so in the log once an hour. A full drive stops every write: on 2026-12-13 BoboServ's disk filled and SQLite answered "database or disk is full" until space was freed.
 - **API changes:** if Roblox changes an endpoint's response shape, the tracker logs it, raises an alert and keeps going with the fields it still understands.
 
 ## Rules it keeps

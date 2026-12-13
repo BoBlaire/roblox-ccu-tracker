@@ -199,9 +199,12 @@ class Tracker:
     def _maintenance_loop(self) -> None:
         conn = db.connect(self.cfg.db_path)
         interval_s = int(self.cfg.get("poller", "interval_minutes")) * 60
-        last_hourly = last_daily = 0.0
+        last_hourly = last_daily = last_disk = 0.0
         while not self.stop.is_set():
             try:
+                if time.time() - last_disk > 60:    # first: a full drive stops every write after it
+                    last_disk = time.time()
+                    maintenance.check_disk_space(conn, self.cfg)
                 self.stats.flush(conn)
                 alerts.drain_shape_problems(conn)
                 with db.tx(conn):

@@ -806,13 +806,15 @@ async function viewHealth(root) {
   const hb = d.heartbeat || {}, cr = d.crawler, dbi = d.db;
   const lim = hb.limiters || {};
   const dbPct = Math.min(1, dbi.bytes / dbi.warn_bytes);
+  const disk = dbi.disk, diskUsed = disk ? 1 - disk.free / disk.total : 0, diskLow = disk && disk.free < disk.warn;
   root.innerHTML = `<div class="page">
-    <div class="hero" style="grid-template-columns:repeat(4,1fr)">
+    <div class="hero" style="grid-template-columns:repeat(${disk ? 5 : 4},1fr)">
       ${heroStat({ label: "Tracker", value: `<span class="status-pill"><span class="dot ${d.tracker.running ? (d.tracker.healthy ? "on" : "warn") : "off"}"></span>${d.tracker.running ? (d.tracker.healthy ? "Running" : "Not responding") : "Stopped"}</span>`,
         foot: d.tracker.running ? `<span>Heartbeat ${fmt.ago(d.tracker.heartbeat)}</span>` : `<span>${d.tracker.last_stop ? "Stopped " + fmt.ago(d.tracker.last_stop) + (d.tracker.last_stop_reason ? ` (${esc(d.tracker.last_stop_reason)})` : "") : ""}</span>` })}
       ${heroStat({ label: "Games tracked", value: fmt.int(dbi.counts.games), foot: `<span>${fmt.int(d.discovery.reduce((a, b) => a + b.n, 0))} found in 48 hours</span>` })}
       ${heroStat({ label: "Explore sweep", value: fmt.pct(cr.combo_index / cr.combos), range: `${fmt.int(cr.combo_index)} of ${fmt.int(cr.combos)} country and device pairs`, foot: `<span>Sweep ${cr.sweeps + 1}, ${cr.countries} countries</span>` })}
       ${heroStat({ label: "Database", value: fmt.bytes(dbi.bytes), range: `<div class="meter ${dbPct > 0.8 ? "warnlvl" : ""}"><i style="width:${(dbPct * 100).toFixed(1)}%"></i></div>`, foot: `<span>Warning at ${fmt.bytes(dbi.warn_bytes)}</span>` })}
+      ${disk ? heroStat({ label: "Free disk", value: fmt.bytes(disk.free), range: `<div class="meter ${diskLow ? "warnlvl" : ""}"><i style="width:${(diskUsed * 100).toFixed(1)}%"></i></div>`, foot: `<span${diskLow ? ' class="lv-WARNING"' : ""}>${diskLow ? "Low: below " : "of " + fmt.bytes(disk.total) + ", warning below "}${fmt.bytes(disk.warn)}</span>` }) : ""}
     </div>
     <div class="two">
       <section class="panel">

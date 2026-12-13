@@ -73,6 +73,7 @@ platform_drop_pct = 20                  # platform total falling 20% between pol
 [storage]
 db_warn_mb = 2048
 backups_keep = 10
+disk_warn_gb = 20                       # warn when the database's drive has less free space than this
 
 [gui]
 host = "127.0.0.1"
