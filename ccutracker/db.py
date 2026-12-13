@@ -381,6 +381,11 @@ def connect(path: Path, readonly: bool = False) -> sqlite3.Connection:
         conn = sqlite3.connect(path, timeout=15, isolation_level=None, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA busy_timeout = 15000")
+    # Sorts, temporary tables and statement journals in memory, never in /tmp: under
+    # PufferPanel 3 the tracker runs in a sandbox whose /tmp is a 50 MB RAM disk (and
+    # /var/tmp doesn't exist), so big queries failed with "database or disk is full"
+    # on 2026-12-13 while the real disk had 200 GB free.
+    conn.execute("PRAGMA temp_store = MEMORY")
     if not readonly:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.execute("PRAGMA synchronous = NORMAL")

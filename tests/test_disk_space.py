@@ -52,5 +52,18 @@ class DiskSpaceTests(unittest.TestCase):
             self.assertEqual(d["warn"], 20 * GB)
 
 
+class TempStoreTests(unittest.TestCase):
+    def test_scratch_space_is_memory_not_tmp(self):
+        # PufferPanel's sandbox gives /tmp only 50 MB; SQLite must not put its scratch files there.
+        from ccutracker import db
+        with TempDB() as t:
+            self.assertEqual(t.conn.execute("PRAGMA temp_store").fetchone()[0], 2)    # 2 = MEMORY
+            from pathlib import Path
+            path = Path(t.conn.execute("PRAGMA database_list").fetchone()[2])
+            ro = db.connect(path, readonly=True)
+            self.assertEqual(ro.execute("PRAGMA temp_store").fetchone()[0], 2)
+            ro.close()
+
+
 if __name__ == "__main__":
     unittest.main()
