@@ -6,6 +6,8 @@ CCU were normal ("I confirmed your experience was affected by a bot attack",
 DevForum 4730883, Tier 1 for the staff reply). Since 2026-08-19 Roblox rolls
 back votes from bot accounts and corrects visits, so a *decrease* in votes or
 visits marks enforcement against that game (DevForum 4820656, Tier 1).
+A drop counts only if it stays down: Roblox's API sometimes returns one bad
+reading (a whole visit count as near zero) and the next poll is normal again.
 """
 
 from __future__ import annotations
@@ -13,16 +15,20 @@ from __future__ import annotations
 import math
 import statistics
 
-from ..base import Signal, SignalResult
+from ..base import Signal, SignalResult, clean_counter
 
 
-def _daily(slots, values):
+def _vote_tol(a):
+    return max(50, 0.001 * a)
+
+
+def _visit_tol(a):
+    return max(100, 0.0005 * a)
+
+
+def _daily(points):
     """Last known value per day (UTC)."""
-    out = {}
-    for s, v in zip(slots, values):
-        if v is not None:
-            out[s // 86400] = v
-    return out
+    return {s // 86400: v for s, v in points}
 
 
 class VoteGap(Signal):
@@ -39,21 +45,22 @@ class VoteGap(Signal):
         for uid in ctx.games:
             w = ctx.series(uid)
             votes = [(u + d) if u is not None and d is not None else None for u, d in zip(w.up, w.down)]
-            known_v = [(s, v) for s, v in zip(w.slots, votes) if v is not None]
-            known_vis = [(s, v) for s, v in zip(w.slots, w.visits) if v is not None]
-            if len(known_v) < 3:
+            if sum(v is not None for v in votes) < 3:
                 continue
-            # Enforcement: counters going down.
+            # Bad single readings (a counter read as near zero, then normal) are left out.
+            known_v = clean_counter(zip(w.slots, votes), _vote_tol)
+            known_vis = clean_counter(zip(w.slots, w.visits), _visit_tol)
+            # Enforcement: counters going down, and staying down.
             drops = []
             for (s0, a), (s1, b) in zip(known_v, known_v[1:]):
-                if b < a - max(50, 0.001 * a):
+                if b < a - _vote_tol(a):
                     drops.append(("votes", s1, a - b))
             for (s0, a), (s1, b) in zip(known_vis, known_vis[1:]):
-                if b < a - max(100, 0.0005 * a):
+                if b < a - _visit_tol(a):
                     drops.append(("visits", s1, a - b))
             # Daily vote change per visit change, today against earlier days.
-            dv = _daily(w.slots, votes)
-            dvis = _daily(w.slots, w.visits)
+            dv = _daily(known_v)
+            dvis = _daily(known_vis)
             days = sorted(set(dv) & set(dvis))
             ratios = []
             for d0, d1 in zip(days, days[1:]):

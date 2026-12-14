@@ -14,7 +14,7 @@ except ImportError:
     import helpers
 
 from ccutracker.scoring import engine
-from ccutracker.scoring.base import Signal, SignalResult
+from ccutracker.scoring.base import Signal, SignalResult, clean_counter
 from ccutracker.scoring.signals import load_signals
 from ccutracker.scoring.signals import (afk_design, co_movement, diurnal_flatness, engagement_ratio,
                                         server_pattern, spike_small_new, step_jumps, visits_rate, vote_gap)
@@ -260,6 +260,43 @@ class VisitsRateTests(SignalTestCase):
         self.assertNotIn(1, visits_rate.SIGNAL.compute(self.sc.context()))
 
 
+    def test_a_bad_first_reading_does_not_change_the_rate(self):
+        start = self.sc.slots[0]
+        since = NOW - 24 * 3600
+        first = min(s for s in self.sc.slots if s >= since)
+        self.sc.add_game(SUS, "Idle Accounts", cur_playing=1000)
+        self.sc.add_series(SUS, lambda s: 1000,
+                           visits=lambda s: 0 if s == first else 5_000_000 + (s - start) * 100 // 3600)
+        self.sc.add_game(NORMAL, "Busy Game", cur_playing=1000)
+        self.sc.add_series(NORMAL, lambda s: 1000, visits=lambda s: 5_000_000 + (s - start) * 3000 // 3600)
+        res = visits_rate.SIGNAL.compute(self.sc.context())
+        self.assertAlmostEqual(res[SUS].values["visits_per_ccu_hour"], 0.1, places=2)
+
+
+class CleanCounterTests(unittest.TestCase):
+    tol = staticmethod(lambda a: 10)
+
+    def clean(self, values):
+        return [v for _, v in clean_counter(enumerate(values), self.tol)]
+
+    def test_rising_counter_is_kept(self):
+        self.assertEqual(self.clean([100, 120, None, 150, 150]), [100, 120, 150, 150])
+
+    def test_dip_that_comes_back_is_left_out(self):
+        self.assertEqual(self.clean([1000, 1010, 0, 1030, 1040, 1050]), [1000, 1010, 1030, 1040, 1050])
+        self.assertEqual(self.clean([1000, 0, 0, 1020, 1030]), [1000, 1020, 1030])
+
+    def test_spike_that_falls_back_is_left_out(self):
+        self.assertEqual(self.clean([1000, 1010, 9000, 1030, 1040]), [1000, 1010, 1030, 1040])
+
+    def test_drop_that_stays_down_is_kept(self):
+        self.assertEqual(self.clean([1000, 1010, 500, 510, 520]), [1000, 1010, 500, 510, 520])
+
+    def test_drop_without_enough_later_readings_waits(self):
+        self.assertEqual(self.clean([1000, 1010, 500]), [1000, 1010])
+        self.assertEqual(self.clean([1000, 1010, 500, 505]), [1000, 1010])
+
+
 class VoteGapTests(SignalTestCase):
     hours = 120
 
@@ -306,6 +343,44 @@ class VoteGapTests(SignalTestCase):
         self.assertEqual(res[SUS].values["rollbacks"][0]["kind"], "votes")
         # 2000 removed, less the few votes that arrived in the hour between two vote polls.
         self.assertTrue(1990 <= res[SUS].values["rollbacks"][0]["amount"] <= 2000)
+
+    def visits_game(self, uid, visits):
+        hourly = lambda s: (s // 900) % 4 == 0  # noqa: E731
+        start = self.sc.slots[0]
+        self.sc.add_series(uid, lambda s: 1000, visits=visits,
+                           up=lambda s: 50_000 + 100 * (s - start) // 86400 if hourly(s) else None,
+                           down=lambda s: 1000 if hourly(s) else None)
+
+    def test_one_bad_reading_is_not_a_rollback(self):
+        # 2026-12-14: Roblox's API read whole visit counts as near zero for one poll.
+        start, bad = self.sc.slots[0], self.sc.slots[-20]
+        self.sc.add_game(SUS, "Glitched Reading", cur_playing=1000)
+        self.visits_game(SUS, lambda s: 3 if s == bad else 9_000_000 + 10_000 * (s - start) // 86400)
+        res = vote_gap.SIGNAL.compute(self.ctx())
+        self.assertNotIn("rollbacks", res[SUS].values)
+        self.assertEqual(res[SUS].score, 0.0)
+
+    def test_one_reading_too_high_is_not_a_rollback(self):
+        start, bad = self.sc.slots[0], self.sc.slots[-20]
+        self.sc.add_game(SUS, "Spiked Reading", cur_playing=1000)
+        self.visits_game(SUS, lambda s: 90_000_000 if s == bad else 9_000_000 + 10_000 * (s - start) // 86400)
+        self.assertNotIn("rollbacks", vote_gap.SIGNAL.compute(self.ctx())[SUS].values)
+
+    def test_visits_rollback_that_stays_down_counts(self):
+        start, cut = self.sc.slots[0], self.sc.slots[-20]
+        self.sc.add_game(SUS, "Rolled Back Visits", cur_playing=1000)
+        self.visits_game(SUS, lambda s: 9_000_000 + 10_000 * (s - start) // 86400 - (500_000 if s >= cut else 0))
+        res = vote_gap.SIGNAL.compute(self.ctx())
+        self.assertGreaterEqual(res[SUS].score, 0.6)
+        (rb,) = res[SUS].values["rollbacks"]
+        self.assertEqual((rb["kind"], rb["ts"]), ("visits", cut))
+        self.assertTrue(499_000 <= rb["amount"] <= 500_000)
+
+    def test_drop_in_the_last_reading_waits_for_the_next_polls(self):
+        start, last = self.sc.slots[0], self.sc.slots[-1]
+        self.sc.add_game(SUS, "Too Soon", cur_playing=1000)
+        self.visits_game(SUS, lambda s: 3 if s == last else 9_000_000 + 10_000 * (s - start) // 86400)
+        self.assertNotIn("rollbacks", vote_gap.SIGNAL.compute(self.ctx())[SUS].values)
 
     def test_without_vote_data_says_nothing(self):
         self.sc.add_game(1, "No Votes", cur_playing=1000)

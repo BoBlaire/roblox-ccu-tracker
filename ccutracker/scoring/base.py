@@ -119,6 +119,32 @@ def capped_bot_score(p: float, values: dict, labels: dict) -> float:
     return TWO_SIGNAL_CAP if strong < 2 and p > TWO_SIGNAL_CAP else p
 
 
+def clean_counter(points, tol, confirm: int = 2, look: int = 4) -> list[tuple[int, int]]:
+    """Leave out bad readings of a counter that only rises (visits, votes).
+
+    Roblox's API now and then returns one reading far off, such as a game's whole
+    visit count read as near zero, and the next poll is normal again. A real
+    rollback stays down, so a drop is kept only when the next `confirm` readings
+    stay below the old value; a drop that comes back within `look` readings, or
+    is too new to tell, is left out. A reading that jumps up and falls straight
+    back to where the counter was is left out too. `tol(value)` is the smallest
+    change that counts.
+    """
+    pts = [(s, v) for s, v in points if v is not None]
+    out: list[tuple[int, int]] = []
+    for i, (s, v) in enumerate(pts):
+        if out and v < out[-1][1] - tol(out[-1][1]):
+            if len(out) >= 2 and v >= out[-2][1] - tol(out[-2][1]):
+                out[-1] = (s, v)  # the reading before was the odd one out
+                continue
+            prev = out[-1][1]
+            nxt = [w for _, w in pts[i + 1:i + 1 + look]]
+            if len(nxt) < confirm or any(w >= prev - tol(prev) for w in nxt):
+                continue  # a dip that comes back, or too soon to tell
+        out.append((s, v))
+    return out
+
+
 def sigmoid(x: float) -> float:
     if x >= 0:
         z = math.exp(-x)

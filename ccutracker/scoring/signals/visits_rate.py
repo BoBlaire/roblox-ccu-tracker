@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import statistics
 
-from ..base import Signal, SignalResult, percentile_scores
+from ..base import Signal, SignalResult, percentile_scores, clean_counter
 
 
 class VisitsRate(Signal):
@@ -27,8 +27,11 @@ class VisitsRate(Signal):
         since = ctx.now - 24 * 3600
         raw, meta = {}, {}
         for uid in ctx.games:
-            w = ctx.series(uid).window(since)
-            pts = [(s, p, v) for s, p, v in zip(w.slots, w.playing, w.visits) if v is not None]
+            full = ctx.series(uid)
+            # Cleaned over the whole series, so a bad reading at the window's edge has neighbours.
+            good = dict(clean_counter(zip(full.slots, full.visits), lambda a: max(100, 0.0005 * a)))
+            w = full.window(since)
+            pts = [(s, p, good[s]) for s, p in zip(w.slots, w.playing) if s in good]
             if len(pts) < 8:
                 continue
             hours = (pts[-1][0] - pts[0][0]) / 3600
