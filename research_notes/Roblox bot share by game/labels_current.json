@@ -97,5 +97,31 @@
   "confidence": "medium",
   "as_of": "2026-12-10",
   "reason": "No drop at the 2026 purge; reported cheating is scripts, not CCU bots."
+ },
+ {
+  "universe_id": 66654135,
+  "game_name": "Murder Mystery 2",
+  "label": "real",
+  "confidence": "low",
+  "as_of": "2026-12-14",
+  "bot_share": 0.12,
+  "bot_share_low": 0.0,
+  "bot_share_high": 0.25,
+  "bot_share_confidence": "low",
+  "bot_share_source": "Research round 2 (2026-12-10): best guess for today 0-25% bots, low confidence; 12% is its middle. Owner approved adding it 2026-12-14.",
+  "reason": "Real now with some bots: normal 10-minute playtime and the highest favorites per player of the big games, but it sits above the low it reached after its 12 Nov 2026 purge."
+ },
+ {
+  "universe_id": 3317771874,
+  "game_name": "Pet Simulator 99",
+  "label": "afk",
+  "confidence": "medium",
+  "as_of": "2026-12-14",
+  "bot_share": 0.09,
+  "bot_share_low": 0.0,
+  "bot_share_high": 0.3,
+  "bot_share_confidence": "low",
+  "bot_share_source": "Purge history (2026-12-14): an overnight drop on 10-11 Dec 2026 beyond what big games did that day; since then 82-90k a day in our own polls, about 9% above the level it settled on. Upper end allows undetected alts. Owner approved adding it 2026-12-14.",
+  "reason": "AFK/alt-heavy: flat day curve; a fresh purge on 10-11 Dec left it near its floor."
  }
 ]

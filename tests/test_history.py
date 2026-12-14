@@ -268,6 +268,36 @@ class HistorySignalTests(unittest.TestCase):
         self.assertLess(theirs.confidence, ours.confidence * 0.7)
         self.assertIn("RoWatcher", theirs.detail)
 
+    def run_market(self, games, start=TODAY - 60 * DAY):
+        """games: {uid: avgs}. Returns the cliff results for every game."""
+        from ccutracker.scoring.context import Context
+        from ccutracker.scoring.signals import history_cliff
+        with TempDB() as t:
+            with db.tx(t.conn):
+                for uid, avgs in games.items():
+                    add_game(t.conn, uid, 5000)
+                    put_days(t.conn, "ccu_daily", uid, start, avgs)
+            return history_cliff.SIGNAL.compute(Context(t.conn, t.cfg, now=NOW))
+
+    def test_drop_the_whole_platform_shares_is_not_a_cliff(self):
+        # The end of a holiday: every big game falls 55% together and stays there.
+        holiday = [10000] * 30 + [4500] * 30
+        res = self.run_market({uid: holiday for uid in range(1, 41)})
+        self.assertEqual(res[1].values["cliffs"], 0)
+
+    def test_one_game_falling_alone_is_still_a_cliff(self):
+        games = {uid: [10000] * 30 + [8000] * 30 for uid in range(1, 41)}     # market -20%
+        games[99] = [10000] * 30 + [2000] * 20 + [6000] * 10                     # this one -80%
+        res = self.run_market(games)
+        self.assertEqual(res[1].values["cliffs"], 0)
+        self.assertEqual(res[99].values["cliffs"], 1)
+        self.assertIn("while big games overall fell 20%", res[99].detail)
+
+    def test_a_day_offline_is_not_a_cliff(self):
+        # A takedown: 0 players for a week, then back. The lowest count is 0 on those days.
+        cliff, _ = self.run_signals(own=[10000] * 30 + [0] * 7 + [10000] * 23, lo_frac=0.0)
+        self.assertEqual(cliff.values["cliffs"], 0)
+
     def test_flat_days_read_afk(self):
         recent = TODAY - 30 * DAY                                     # the signal reads the last 30 days
         _, flat = self.run_signals(own=[5000] * 30, start=recent, lo_frac=1.17)   # low/high 0.9
