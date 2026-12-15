@@ -214,12 +214,15 @@ class App:
             where.append("g.first_seen > ?")
             params.append(int(time.time()) - 86400)
         w = " AND ".join(where)
+        # descriptions are long, so they come only when asked for: ?with=description
+        extra = ", g.description" if "description" in q.get("with", [""])[0].split(",") else ""
         total = c.execute(f"SELECT COUNT(*) FROM games g LEFT JOIN game_scores s USING(universe_id) WHERE {w}",
                           params).fetchone()[0]
         rows = c.execute(
-            f"SELECT g.universe_id, g.root_place_id, g.name, g.icon_url, g.creator_name, g.genre_l1, g.cur_playing, "
+            f"SELECT g.universe_id, g.root_place_id, g.name, g.icon_url, g.creator_name, g.genre_l1, g.genre_l2, "
+            f"g.cur_playing, "
             f"g.playing_1h, g.playing_24h, g.peak_24h, g.visits, g.first_seen, g.created, g.max_players, "
-            f"s.bot_score, s.afk_score, s.bot_ccu_low, s.bot_ccu_high, s.evidence_label, s.confidence "
+            f"s.bot_score, s.afk_score, s.bot_ccu_low, s.bot_ccu_high, s.evidence_label, s.confidence{extra} "
             f"FROM games g LEFT JOIN game_scores s USING(universe_id) WHERE {w} "
             f"ORDER BY {sort_sql} IS NULL, {sort_sql} {direction}, g.universe_id LIMIT ? OFFSET ?",
             params + [limit, offset]).fetchall()

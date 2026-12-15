@@ -43,6 +43,27 @@ class HostCheckTests(unittest.TestCase):
             self.assertIn("PufferPanel", r["message"])
 
 
+class GamesListTests(unittest.TestCase):
+    def setUp(self):
+        from tests.helpers import Scenario
+        self.t = Scenario(hours=1)
+        self.t.add_game(1, "Dead Rails", genre_l1="Adventure", genre_l2="Exploration", description="Ride the rails.",
+                        cur_playing=10)
+        self.t.add_game(2, "Unset", cur_playing=5)
+        self.app = server.App(self.t.cfg, managed=True)
+        self.app._local.conn = self.t.conn          # read the test database
+
+    def tearDown(self):
+        self.t.close()
+
+    def test_subgenre_always_description_on_request(self):
+        items = self.app.games({})["items"]
+        self.assertEqual([(it["universe_id"], it["genre_l2"]) for it in items], [(1, "Exploration"), (2, None)])
+        self.assertNotIn("description", items[0])
+        items = self.app.games({"with": ["description"]})["items"]
+        self.assertEqual([it["description"] for it in items], ["Ride the rails.", None])
+
+
 class StopTests(unittest.TestCase):
     def setUp(self):
         self.t = TempDB()
